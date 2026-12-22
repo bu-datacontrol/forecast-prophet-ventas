@@ -1,6 +1,6 @@
 # Forecast de ventas con Prophet: de la serie diaria a la decisión mensual
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/TU_USUARIO/TU_REPO/blob/main/forecast_prophet_diario_a_mensual.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/BiancoUrbina/forecast-prophet-ventas/blob/main/forecast_prophet_diario_a_mensual.ipynb)
 
 Proyecto de forecasting orientado a **control de gestión**: con 5 años de ventas diarias, se proyecta el próximo trimestre, se entregan escenarios en el nivel **mensual** (el que usan presupuesto y abastecimiento) y se responde una pregunta concreta de negocio: **¿qué probabilidad hay de cumplir la meta de venta de enero?**
 
