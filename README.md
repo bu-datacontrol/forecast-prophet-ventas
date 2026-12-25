@@ -4,7 +4,13 @@
 
 Proyecto de forecasting orientado a **control de gestión**: con 5 años de ventas diarias, se proyecta el próximo trimestre, se entregan escenarios en el nivel **mensual** (el que usan presupuesto y abastecimiento) y se responde una pregunta concreta de negocio: **¿qué probabilidad hay de cumplir la meta de venta de enero?**
 
-> Datos sintéticos, generados para simular un negocio con crecimiento y estacionalidad. Los resultados ilustran el método; no describen a una empresa real. El dataset no se incluye en el repositorio.
+> Datos sintéticos, generados para simular un negocio con crecimiento y estacionalidad. Los resultados ilustran el método; no describen a una empresa real. El CSV no se incluye en el repositorio; el tablero muestra la serie diaria.
+
+### ▶ [Abrir el tablero interactivo](https://bu-datacontrol.github.io/forecast-prophet-ventas/)
+
+Elige el mes, escribe una meta y ve al instante su probabilidad de cumplimiento, la curva de riesgo y la meta que se cumple con el nivel de confianza que pida la gerencia. Incluye el forecast diario con feriados, la validación contra los modelos base y los patrones de venta.
+
+![Tablero de metas y escenarios](images/06_tablero_metas.png)
 
 ![Tendencia de ventas](images/00_tendencia_ventas.png)
 
@@ -82,3 +88,20 @@ El CSV esperado tiene dos columnas: `fecha` (YYYY-MM-DD) y `ventas`.
 ```
 
 **Stack:** Python · Prophet · pandas · NumPy · SciPy · Matplotlib · Seaborn · Plotly
+
+## Tablero interactivo
+
+`index.html` es un solo archivo, sin librerías externas. Se regenera en dos pasos: la sección 12 del notebook exporta `dashboard/datos_modelo.json` y luego:
+
+```bash
+python dashboard/build_dashboard.py
+```
+
+| Pestaña | Qué muestra |
+|---|---|
+| Metas y escenarios | Meta editable por mes con su probabilidad, distribución de la venta, curva de riesgo (clic para fijar la meta), meta según el nivel de confianza y escenarios P10/P50/P90 |
+| Forecast diario | Últimos 180 días y 90 días proyectados con el intervalo de Prophet, feriados de Chile y outliers tratados |
+| Validación | Backtesting mensual de Prophet aditivo, multiplicativo y naïve; error mes a mes y métricas con la calibración del rango P10–P90 |
+| Patrones de venta | Venta por día de la semana, estacionalidad anual por año y mapa de calor día × mes |
+
+El generador verifica que los escenarios y la meta con 80 % de probabilidad coinciden con los del notebook.

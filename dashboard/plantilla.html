@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forecast Prophet · De la serie diaria a la decisión mensual</title>
+<style>
+:root{--navy:#1B2A41;--navy2:#2F4858;--gold:#A8894F;--txt:#191919;--gris:#666;--borde:#E1E4E8;--fondo:#F4F5F7;
+  --sombra:0 1px 2px rgba(20,30,45,.04),0 2px 6px rgba(20,30,45,.06);
+  --azul:#257de0;--nar:#f47230;--ok:#00b894;--ko:#dc3c3d;--ama:#f2a600;--cur:#9AA3B0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--txt);font:13.5px/1.45 'Segoe UI',Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.barra{background:var(--navy);color:#fff;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.barra span{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#9AA3B8}
+.barra strong{font-size:16px;font-weight:600}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{font:600 12.5px 'Segoe UI',Arial,sans-serif;color:#C9D1E0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:7px;padding:7px 13px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--navy);border-color:#fff}
+main{max-width:1440px;margin:0 auto;padding:14px 22px 30px}
+.intro{background:#fff;border:1px solid var(--borde);border-left:4px solid var(--gold);border-radius:9px;padding:10px 14px;margin-bottom:12px;box-shadow:var(--sombra)}
+.intro b{color:var(--navy)}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--borde);border-top:3px solid var(--navy2);border-radius:9px;padding:9px 12px;box-shadow:var(--sombra);min-width:0}
+.kpi h3{margin:0;font-size:9.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--gris)}
+.kpi .v{font-size:1.4rem;font-weight:700;color:var(--navy);margin:2px 0;white-space:nowrap}
+.kpi .s{font-size:11px;color:var(--gris)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--borde);border-radius:9px;padding:12px 14px;box-shadow:var(--sombra);min-width:0}
+.card h2{margin:0 0 2px;font-size:13.5px;color:var(--navy)}
+.card .sub{margin:0 0 9px;font-size:11.5px;color:var(--gris)}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-family:'Segoe UI',Roboto,Arial,sans-serif}
+.eje{font-size:10.5px;fill:#666}.lbl{font-size:11px;fill:#191919}.lblb{font-size:11px;fill:#191919;font-weight:700}.rej{stroke:#EEF0F2}
+.ctrl{border:1px solid var(--borde);border-radius:9px;padding:9px 11px;margin-bottom:8px}
+.ctrl h4{margin:0 0 4px;font-size:12.5px;color:var(--navy);display:flex;justify-content:space-between;gap:8px}
+.ctrl p{margin:0 0 6px;font-size:11px;color:var(--gris)}
+.ctrl input[type=range]{width:100%;accent-color:var(--navy)}
+.ctrl input[type=number]{font:inherit;font-weight:700;width:120px;padding:5px 8px;border:1px solid var(--borde);border-radius:6px}
+.seg{display:inline-flex;border:1px solid var(--borde);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;font-size:12px;padding:6px 12px;border-right:1px solid var(--borde)}
+.seg button:last-child{border-right:0}.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.atajos{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.atajos button{all:unset;cursor:pointer;font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--borde)}
+.atajos button:hover{background:#F1F3F5}
+.resultado{background:#F7F8FA;border-radius:9px;padding:10px 12px;margin-top:4px}
+.resultado .prob{font-size:2rem;font-weight:700;line-height:1.1}
+.resultado p{margin:4px 0 0;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--gris);text-align:right;padding:6px 7px;border-bottom:1px solid var(--borde);white-space:nowrap}
+td{padding:5px 7px;border-bottom:1px solid #F1F2F4;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.l,td.l{text-align:left} tr.marca td{background:#FFF6E5;font-weight:700}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;margin:2px 0 6px}
+.leyenda span{display:inline-flex;align-items:center;gap:6px}.leyenda i{width:14px;height:3px;display:inline-block;border-radius:2px}
+.heat{display:grid;grid-template-columns:44px repeat(12,minmax(0,1fr));gap:2px;font-size:10.5px}
+.heat div{padding:6px 0;text-align:center;border-radius:3px}.heat .h{color:var(--gris);background:none;font-weight:600}
+.tip{position:fixed;pointer-events:none;background:#1B2A41;color:#fff;font-size:11.5px;padding:7px 9px;border-radius:6px;opacity:0;transition:opacity .08s;z-index:20;max-width:300px}
+.tip b{display:block}
+.nota{font-size:11px;color:var(--gris);margin-top:12px}
+.tabla-scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media(max-width:1100px){.c4,.c5,.c6,.c7,.c8{grid-column:span 12}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="barra">
+  <div><span>Portafolio · Forecasting con Prophet</span><strong>Ventas: de la serie diaria a la decisión mensual</strong></div>
+  <nav class="tabs">
+    <button data-tab="meta" aria-selected="true">Metas y escenarios</button>
+    <button data-tab="diario" aria-selected="false">Forecast diario</button>
+    <button data-tab="valid" aria-selected="false">Validación</button>
+    <button data-tab="patrones" aria-selected="false">Patrones de venta</button>
+  </nav>
+</header>
+<main>
+<section id="tab-meta">
+  <div class="intro"><b>¿Qué probabilidad hay de cumplir la meta de venta del mes?</b> El modelo proyecta día a día y luego suma al mes, que es el nivel de presupuesto y abastecimiento.
+    La incertidumbre no se fija a mano: se <b>calibra con el error real del backtesting</b> (47 meses).</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="card c4">
+      <h2>Define la meta</h2><p class="sub">Elige el mes y escribe la meta; o pide la meta que se cumple con cierto nivel de confianza</p>
+      <div class="ctrl"><h4>Mes</h4><div class="seg" id="sel-mes"></div></div>
+      <div class="ctrl"><h4>Meta del mes <span id="o-meta"></span></h4>
+        <input type="number" id="in-meta" step="50" aria-label="Meta en unidades"> unidades
+        <input type="range" id="s-meta" style="margin-top:8px" aria-label="Meta">
+        <div class="atajos" id="atajos"></div></div>
+      <div class="resultado" id="resultado"></div>
+      <div class="ctrl" style="margin-top:8px"><h4>¿Qué meta fijar? <span id="o-conf"></span></h4><p>Nivel de confianza que pide la gerencia</p>
+        <input type="range" id="s-conf" min="50" max="95" step="5" value="80" aria-label="Nivel de confianza"><p id="meta-conf" style="margin:6px 0 0;font-size:12.5px;color:var(--txt)"></p></div>
+    </div>
+    <div class="card c8">
+      <h2 id="t-dens"></h2><p class="sub">Distribución de la venta del mes · verde = zona en que se cumple la meta · pasa el mouse</p><div id="g-dens"></div>
+      <h2 style="margin-top:12px">Curva de riesgo</h2><p class="sub">Probabilidad de cumplir según la meta que se fije · clic para usarla</p><div id="g-curva"></div>
+    </div>
+    <div class="card c7"><h2>Ventas mensuales: histórico y escenarios</h2><p class="sub">Últimos 24 meses y trimestre proyectado con rango P10–P90</p>
+      <div class="leyenda"><span><i style="background:var(--navy2)"></i>Real</span><span><i style="background:var(--azul);height:4px"></i>Base (P50)</span><span><i style="background:rgba(37,125,224,.22);height:10px"></i>P10–P90</span><span><i style="background:var(--ko)"></i>Meta</span></div>
+      <div id="g-mensual"></div></div>
+    <div class="card c5"><h2>Tabla de metas</h2><p class="sub">Probabilidad de cumplir distintas metas para el mes elegido</p><div class="tabla-scroll" id="t-metas"></div></div>
+  </div>
+</section>
+
+<section id="tab-diario" hidden>
+  <div class="grid">
+    <div class="card c12"><h2>Forecast diario</h2><p class="sub">Últimos 180 días reales y 90 días proyectados con el intervalo de Prophet · triángulos = feriados de Chile · rojo = días tratados como outliers</p>
+      <div class="leyenda"><span><i style="background:var(--navy2)"></i>Real</span><span><i style="background:var(--azul);height:4px"></i>Forecast</span><span><i style="background:rgba(37,125,224,.22);height:10px"></i>Intervalo 80 % de Prophet</span></div>
+      <div id="g-diario"></div></div>
+    <div class="card c6"><h2>Venta mensual proyectada</h2><p class="sub">Suma de los días proyectados de cada mes</p><div class="tabla-scroll" id="t-fcmes"></div></div>
+    <div class="card c6"><h2>Feriados del horizonte</h2><p class="sub">Prophet los modela como efectos específicos</p><div class="tabla-scroll" id="t-feriados"></div></div>
+  </div>
+</section>
+
+<section id="tab-valid" hidden>
+  <div class="grid">
+    <div class="card c8"><h2>Validación mensual fuera de muestra</h2><p class="sub">Cada mes se pronosticó solo con la información disponible al corte (horizonte de 90 días)</p>
+      <div class="seg" id="sel-bt" style="margin-bottom:8px"></div><div id="g-bt"></div></div>
+    <div class="card c4"><h2>Error por modelo</h2><p class="sub">MAPE mensual en los meses evaluados (menor es mejor)</p><div id="g-mape"></div></div>
+    <div class="card c7"><h2>Error mensual del modelo elegido</h2><p class="sub">(real − pronosticado) / real · verde = el modelo subestimó</p><div id="g-err"></div></div>
+    <div class="card c5"><h2>Métricas</h2><p class="sub" id="cob"></p><div class="tabla-scroll" id="t-met"></div></div>
+  </div>
+</section>
+
+<section id="tab-patrones" hidden>
+  <div class="grid">
+    <div class="card c6"><h2>Venta promedio por día de la semana</h2><p class="sub">Unidades por día · 5 años</p><div id="g-dow"></div></div>
+    <div class="card c6"><h2>Venta mensual por año</h2><p class="sub">La estacionalidad anual se mantiene estable en unidades mientras el nivel crece</p><div class="leyenda" id="ley-anio"></div><div id="g-anio"></div></div>
+    <div class="card c12"><h2>Mapa de calor: día de la semana × mes</h2><p class="sub">Venta promedio por día · más oscuro = más venta</p><div class="heat" id="heat"></div></div>
+  </div>
+</section>
+<p class="nota" id="nota"></p>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+const D=/*__DATA__*/null;
+const NS="http://www.w3.org/2000/svg", MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], DOW=["lun","mar","mié","jue","vie","sáb","dom"];
+const lblMes=m=>MES[+m.slice(5,7)-1]+"-"+m.slice(2,4);
+const nf=(v,d=0)=>(v==null||isNaN(v))?"—":v.toLocaleString("es-CL",{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=p=>p<.001?"< 0,1 %":p>.999?"> 99,9 %":nf(p*100,1)+" %";
+const prom=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+// Normal: CDF con erf (Abramowitz-Stegun 7.1.26) e inversa de Acklam
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x));}
+const cdf=(x,mu,sd)=>.5*(1+erf((x-mu)/(sd*Math.SQRT2)));
+const pdf=(x,mu,sd)=>Math.exp(-.5*((x-mu)/sd)**2)/(sd*Math.sqrt(2*Math.PI));
+function ppf(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];
+  const pl=.02425;let q,r;if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  if(p<=1-pl){q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
+  q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+const tip=document.getElementById("tip");
+const showTip=(e,h)=>{tip.innerHTML=h;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+14,innerWidth-310)+"px";tip.style.top=(e.clientY+14)+"px";};
+const hideTip=()=>tip.style.opacity=0;
+function el(t,a={},p){const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(p)p.appendChild(n);return n;}
+function svgIn(id,h){const host=document.getElementById(id);host.innerHTML="";const W=Math.max(host.clientWidth,220);return [el("svg",{viewBox:`0 0 ${W} ${h}`,height:h},host),W];}
+function txt(p,x,y,t,cls="eje",an="start",ex={}){const {fill,...r}=ex;const n=el("text",{x,y,class:cls,"text-anchor":an,...r},p);if(fill)n.style.fill=fill;n.textContent=t;return n;}
+function hover(n,h){n.addEventListener("mousemove",e=>showTip(e,h));n.addEventListener("mouseleave",hideTip);}
+const linea=pts=>pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join("");
+const ejeY=(s,m,W,Y,lo,hi,n=4)=>{for(let k=0;k<=n;k++){const v=lo+(hi-lo)*k/n;el("line",{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),class:"rej"},s);txt(s,m.l-6,Y(v)+3,nf(v),"eje","end");}};
+function capaX(s,W,m,h,n,X,fn){const g=el("line",{x1:0,x2:0,y1:m.t,y2:h-m.b,stroke:"#9AA3B0","stroke-dasharray":"3 3",opacity:0},s),c=el("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:h-m.t-m.b,fill:"transparent"},s);
+  c.addEventListener("mousemove",e=>{const r=s.getBoundingClientRect(),vx=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.round((vx-m.l)/(W-m.l-m.r)*(n-1))));g.setAttribute("x1",X(i));g.setAttribute("x2",X(i));g.setAttribute("opacity",1);showTip(e,fn(i));});
+  c.addEventListener("mouseleave",()=>{hideTip();g.setAttribute("opacity",0);});}
+
+/* ---------- estado ---------- */
+const MESES=D.fc_mensual.map(f=>({mes:f.mes,mu:f.yhat,sd:f.yhat*D.rmse_rel}));
+let iMes=MESES.findIndex(m=>m.mes===D.mes_objetivo); if(iMes<0)iMes=0;
+const metas=MESES.map((m,i)=>i===iMes?D.meta:Math.round(m.mu*1.05/50)*50);
+let conf=80;
+const z90=ppf(.9);
+
+/* =================== METAS =================== */
+const selMes=document.getElementById("sel-mes"), inMeta=document.getElementById("in-meta"), sMeta=document.getElementById("s-meta"), sConf=document.getElementById("s-conf");
+MESES.forEach((m,i)=>{const b=document.createElement("button");b.textContent=lblMes(m.mes);b.onclick=()=>{iMes=i;metaUI();};selMes.appendChild(b);});
+inMeta.oninput=()=>{if(+inMeta.value>0){metas[iMes]=+inMeta.value;metaUI(false);}};
+sMeta.oninput=()=>{metas[iMes]=+sMeta.value;metaUI();};
+sConf.oninput=()=>{conf=+sConf.value;metaUI();};
+function metaUI(sync=true){
+  const M=MESES[iMes], meta=metas[iMes];
+  [...selMes.children].forEach((b,i)=>b.setAttribute("aria-pressed",i===iMes));
+  const lo=Math.floor((M.mu-5*M.sd)/50)*50, hi=Math.ceil(Math.max(M.mu+5*M.sd,M.mu*1.22)/50)*50;
+  sMeta.min=lo;sMeta.max=hi;sMeta.step=10; if(sync){inMeta.value=meta;} sMeta.value=Math.min(Math.max(meta,lo),hi);
+  document.getElementById("o-meta").textContent=`${meta>=M.mu?"+":"−"}${nf(Math.abs(meta/M.mu-1)*100,1)} % vs. esperado`;
+  const atajos=[["Meta original",i=>i===MESES.findIndex(m=>m.mes===D.mes_objetivo)?D.meta:null],["P50",()=>Math.round(M.mu)],["+2 %",()=>Math.round(M.mu*1.02/10)*10],["+5 %",()=>Math.round(M.mu*1.05/10)*10],["Real año anterior",()=>{const k=D.hist_mensual.mes.indexOf((+M.mes.slice(0,4)-1)+M.mes.slice(4));return k>=0?Math.round(D.hist_mensual.y[k]):null;}]];
+  const host=document.getElementById("atajos"); host.innerHTML="";
+  atajos.forEach(([t,f])=>{const v=f(iMes);if(v==null)return;const b=document.createElement("button");b.textContent=`${t}: ${nf(v)}`;b.onclick=()=>{metas[iMes]=v;metaUI();};host.appendChild(b);});
+  const p=1-cdf(meta,M.mu,M.sd), zsd=(meta-M.mu)/M.sd;
+  document.getElementById("resultado").innerHTML=`<span class="sub" style="margin:0">Probabilidad de cumplir ${nf(meta)} u en ${lblMes(M.mes)}</span>
+    <div class="prob" style="color:${p>=.8?"var(--ok)":p>=.5?"var(--ama)":"var(--ko)"}">${pct(p)}</div>
+    <p>La meta está <b>${nf(Math.abs(zsd),1)} desviaciones estándar</b> ${zsd>=0?"sobre":"bajo"} la venta esperada (${nf(M.mu)} u).${zsd>3?" Con la dinámica histórica no es alcanzable: exige una palanca adicional (promoción, canal, precio) que hay que planificar aparte.":""}</p>`;
+  const mc=M.mu+ppf(1-conf/100)*M.sd;
+  document.getElementById("o-conf").textContent=conf+" %";
+  document.getElementById("meta-conf").innerHTML=`Meta que se cumple con ${conf} % de probabilidad: <b>${nf(mc)} unidades</b> (${mc>=M.mu?"+":"−"}${nf(Math.abs(mc/M.mu-1)*100,1)} % vs. esperado)`;
+  const H=MESES.map(x=>x.mu).reduce((a,b)=>a+b,0);
+  const tiles=[["Forecast del trimestre",nf(H)+" u",MESES.map(x=>lblMes(x.mes)).join(" · ")],
+    [`Venta esperada ${lblMes(M.mes)}`,nf(M.mu)+" u",`P10–P90: ${nf(M.mu-z90*M.sd)} – ${nf(M.mu+z90*M.sd)}`],
+    ["Prob. de cumplir la meta",pct(p),`meta de ${nf(meta)} u`],
+    ["Error del modelo (MAPE)",nf(D.metricas[0]["MAPE %"],1)+" %",`backtesting de ${D.meses_eval} meses`],
+    ["Calibración P10–P90",nf(D.cobertura*100,0)+" %","de meses reales dentro del rango (teórico 80 %)"]];
+  document.getElementById("kpis").innerHTML=tiles.map(([h,v,s])=>`<div class="kpi"><h3>${h}</h3><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  densidad(M,meta); curva(M,meta); mensual(meta); tablaMetas(M,meta);
+}
+function densidad(M,meta){
+  document.getElementById("t-dens").textContent=`Probabilidad de alcanzar ${nf(meta)} unidades en ${lblMes(M.mes)}: ${pct(1-cdf(meta,M.mu,M.sd))}`;
+  const lo=Math.min(M.mu-4*M.sd,meta-M.sd), hi=Math.max(M.mu+4*M.sd,meta+M.sd), corta=hi-lo>14*M.sd;
+  const [s,W]=svgIn("g-dens",190), m={l:14,r:14,t:16,b:26}, X=v=>m.l+(W-m.l-m.r)*(v-lo)/(hi-lo), top=pdf(M.mu,M.mu,M.sd), Y=d=>190-m.b-(190-m.t-m.b)*d/top;
+  const pts=[],fill=[]; for(let k=0;k<=300;k++){const v=lo+(hi-lo)*k/300,d=pdf(v,M.mu,M.sd);pts.push([X(v),Y(d)]);if(v>=meta)fill.push([X(v),Y(d)]);}
+  if(fill.length>1) el("path",{d:linea([[fill[0][0],Y(0)],...fill,[fill[fill.length-1][0],Y(0)]])+"Z",fill:"rgba(0,184,148,.35)"},s);
+  el("path",{d:linea(pts),fill:"none",stroke:"var(--azul)","stroke-width":2.5},s);
+  el("line",{x1:m.l,x2:W-m.r,y1:Y(0),y2:Y(0),stroke:"#C9CED6"},s);
+  for(let k=0;k<=5;k++){const v=lo+(hi-lo)*k/5;txt(s,X(v),190-8,nf(v),"eje","middle");}
+  [[M.mu,`P50: ${nf(M.mu)}`,"var(--navy2)","end",-5],[meta,`Meta: ${nf(meta)}`,"var(--ko)","start",5]].forEach(([v,t,c,an,dx])=>{el("line",{x1:X(v),x2:X(v),y1:m.t,y2:Y(0),stroke:c,"stroke-dasharray":"5 4","stroke-width":1.6},s);txt(s,X(v)+dx,m.t+4,t,"lblb",an,{fill:c});});
+  if(corta) txt(s,(X(M.mu)+X(meta))/2,Y(0)-10,`la meta está ${nf((meta-M.mu)/M.sd,1)} σ a la ${meta>M.mu?"derecha":"izquierda"}`,"eje","middle");
+  capaX(s,W,m,190,301,i=>X(lo+(hi-lo)*i/300),i=>{const v=lo+(hi-lo)*i/300;return `<b>${nf(v)} unidades</b>Probabilidad de vender al menos esto: ${pct(1-cdf(v,M.mu,M.sd))}`;});
+}
+function curva(M,meta){
+  const lo=M.mu-3*M.sd, hi=M.mu+3*M.sd, [s,W]=svgIn("g-curva",190), m={l:40,r:14,t:10,b:26}, X=v=>m.l+(W-m.l-m.r)*(v-lo)/(hi-lo), Y=p=>190-m.b-(190-m.t-m.b)*p;
+  [0,.5,1].forEach(p=>{el("line",{x1:m.l,x2:W-m.r,y1:Y(p),y2:Y(p),class:"rej"},s);txt(s,m.l-6,Y(p)+3,p*100+"%","eje","end");});
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;txt(s,X(v),190-8,nf(v),"eje","middle");}
+  const pts=[];for(let k=0;k<=200;k++){const v=lo+(hi-lo)*k/200;pts.push([X(v),Y(1-cdf(v,M.mu,M.sd))]);} el("path",{d:linea(pts),fill:"none",stroke:"var(--azul)","stroke-width":2.5},s);
+  const mc=M.mu+ppf(1-conf/100)*M.sd;
+  [[mc,`${conf} %: ${nf(mc)}`,"var(--ok)"],[meta,`Meta ${nf(meta)}`,"var(--ko)"]].forEach(([v,t,c],k)=>{if(v<lo||v>hi){if(k===1)txt(s,W-m.r,m.t+10,`Meta ${nf(meta)} fuera del rango → ${pct(1-cdf(meta,M.mu,M.sd))}`,"lblb","end",{fill:c});return;}
+    el("line",{x1:X(v),x2:X(v),y1:m.t,y2:Y(0),stroke:c,"stroke-dasharray":"5 4","stroke-width":1.6},s);txt(s,X(v)+4,m.t+10+k*14,t,"lblb","start",{fill:c});});
+  const c=el("rect",{x:m.l,y:m.t,width:W-m.l-m.r,height:190-m.t-m.b,fill:"transparent",style:"cursor:crosshair"},s);
+  const val=e=>{const r=s.getBoundingClientRect(),vx=(e.clientX-r.left)*W/r.width;return lo+(hi-lo)*(vx-m.l)/(W-m.l-m.r);};
+  c.addEventListener("mousemove",e=>{const v=val(e);showTip(e,`<b>Meta ${nf(v)}</b>Probabilidad de cumplir: ${pct(1-cdf(v,M.mu,M.sd))}<br>Clic para usarla`);}); c.addEventListener("mouseleave",hideTip);
+  c.addEventListener("click",e=>{metas[iMes]=Math.round(val(e)/10)*10;metaUI();});
+}
+function mensual(meta){
+  const n0=D.hist_mensual.mes.length, k0=Math.max(0,n0-24), hm=D.hist_mensual.mes.slice(k0), hy=D.hist_mensual.y.slice(k0);
+  const meses=[...hm,...MESES.map(x=>x.mes)], n=meses.length, x0=hm.length;
+  const p10=MESES.map(x=>x.mu-z90*x.sd), p90=MESES.map(x=>x.mu+z90*x.sd), mm=MESES.map((x,i)=>i===iMes?meta:null);
+  const vals=[...hy,...p10,...p90,...mm.filter(v=>v!=null)], lo=Math.min(...vals)*.96, hi=Math.max(...vals)*1.03;
+  const [s,W]=svgIn("g-mensual",260), m={l:50,r:12,t:10,b:28}, X=i=>m.l+(W-m.l-m.r)*i/(n-1), Y=v=>260-m.b-(260-m.t-m.b)*(v-lo)/(hi-lo);
+  ejeY(s,m,W,Y,lo,hi); const pasoM=W<600?6:3; meses.forEach((x,i)=>{if(i%pasoM===0)txt(s,X(i),260-10,lblMes(x),"eje","middle");});
+  el("rect",{x:X(x0-.5),y:m.t,width:X(n-1)-X(x0-.5)+m.r,height:260-m.t-m.b,fill:"#F7F9FC"},s);
+  el("path",{d:linea(p90.map((v,t)=>[X(x0+t),Y(v)]))+linea(p10.map((v,t)=>[X(x0+t),Y(v)]).reverse()).replace("M","L")+"Z",fill:"rgba(37,125,224,.22)"},s);
+  el("path",{d:linea(hy.map((v,i)=>[X(i),Y(v)])),fill:"none",stroke:"var(--navy2)","stroke-width":2},s);
+  el("path",{d:linea([[X(x0-1),Y(hy[hy.length-1])],...MESES.map((x,t)=>[X(x0+t),Y(x.mu)])]),fill:"none",stroke:"var(--azul)","stroke-width":3},s);
+  MESES.forEach((x,t)=>el("circle",{cx:X(x0+t),cy:Y(x.mu),r:t===iMes?6:4,fill:"var(--azul)",stroke:"#fff","stroke-width":2},s));
+  const xm=X(x0+iMes); el("line",{x1:xm-14,x2:xm+14,y1:Y(meta),y2:Y(meta),stroke:"var(--ko)","stroke-width":3},s); txt(s,xm-18,Y(meta)+4,"meta","lblb","end",{fill:"var(--ko)"});
+  capaX(s,W,m,260,n,X,i=>i<x0?`<b>${lblMes(meses[i])} · real</b>${nf(hy[i])} unidades`:`<b>${lblMes(meses[i])} · forecast</b>P50 ${nf(MESES[i-x0].mu)} u<br>P10–P90: ${nf(p10[i-x0])} – ${nf(p90[i-x0])}`);
+}
+function tablaMetas(M,meta){
+  const filas=[];for(let k=-6;k<=6;k++)filas.push(Math.round((M.mu+k*M.sd/2)/50)*50);
+  if(!filas.includes(meta)){filas.push(meta);filas.sort((a,b)=>a-b);}
+  document.getElementById("t-metas").innerHTML=`<table><thead><tr><th class="l">Meta (u)</th><th>Vs. esperado</th><th>Probabilidad de cumplir</th></tr></thead><tbody>${
+    filas.map(v=>`<tr class="${v===meta?"marca":""}"><td class="l">${nf(v)}${v===meta?" ← meta":""}</td><td>${v>=M.mu?"+":"−"}${nf(Math.abs(v/M.mu-1)*100,1)} %</td><td>${pct(1-cdf(v,M.mu,M.sd))}</td></tr>`).join("")}</tbody></table>`;
+}
+
+/* =================== DIARIO =================== */
+function diario(){
+  const d=D.diario, ini=d.ds.length-180, ds=[...d.ds.slice(ini)], y=d.y.slice(ini), out=d.outlier.slice(ini);
+  const fc=D.fc_diario, fut=fc.ds.map((x,i)=>x>D.ultimo_real?i:-1).filter(i=>i>=0);
+  const todas=[...ds,...fut.map(i=>fc.ds[i])], n=todas.length, x0=ds.length;
+  const vals=[...y.filter(v=>v!=null),...fut.map(i=>fc.hi[i]),...fut.map(i=>fc.lo[i])], lo=Math.min(...vals)*.95, hi=Math.max(...vals)*1.03;
+  const [s,W]=svgIn("g-diario",300), m={l:44,r:12,t:12,b:28}, X=i=>m.l+(W-m.l-m.r)*i/(n-1), Y=v=>300-m.b-(300-m.t-m.b)*(v-lo)/(hi-lo);
+  ejeY(s,m,W,Y,lo,hi); todas.forEach((x,i)=>{if(x.endsWith("-01"))txt(s,X(i),300-10,lblMes(x.slice(0,7)),"eje","middle");});
+  el("rect",{x:X(x0-.5),y:m.t,width:X(n-1)-X(x0-.5)+m.r,height:300-m.t-m.b,fill:"#F7F9FC"},s);
+  el("path",{d:linea(fut.map((i,k)=>[X(x0+k),Y(fc.hi[i])]))+linea(fut.map((i,k)=>[X(x0+k),Y(fc.lo[i])]).reverse()).replace("M","L")+"Z",fill:"rgba(37,125,224,.22)"},s);
+  el("path",{d:linea(y.map((v,i)=>[X(i),Y(v??lo)]).filter((_,i)=>y[i]!=null)),fill:"none",stroke:"var(--navy2)","stroke-width":1.3},s);
+  out.forEach((o,i)=>{if(o&&y[i]!=null)el("circle",{cx:X(i),cy:Y(y[i]),r:3.5,fill:"var(--ko)"},s);});
+  el("path",{d:linea(fut.map((i,k)=>[X(x0+k),Y(fc.yhat[i])])),fill:"none",stroke:"var(--azul)","stroke-width":2},s);
+  const fer=Object.fromEntries(D.feriados.map(f=>[f.ds,f.nombre]));
+  todas.forEach((x,i)=>{if(fer[x]){const t=el("path",{d:`M${X(i)},${300-m.b-2}l-4,-7h8z`,fill:"var(--gold)"},s);hover(t,`<b>${x.split("-").reverse().join("-")}</b>${fer[x]}`);}});
+  capaX(s,W,m,300,n,X,i=>{const x=todas[i],f=fer[x]?`<br>Feriado: ${fer[x]}`:"";const dow=DOW[(new Date(x+"T12:00:00Z").getUTCDay()+6)%7];
+    if(i<x0)return `<b>${dow} ${x.split("-").reverse().join("-")} · real</b>${nf(y[i])} unidades${out[i]?" · tratado como outlier":""}${f}`;
+    const k=fut[i-x0];return `<b>${dow} ${x.split("-").reverse().join("-")} · forecast</b>${nf(fc.yhat[k])} u (${nf(fc.lo[k])} – ${nf(fc.hi[k])})${f}`;});
+  document.getElementById("t-fcmes").innerHTML=`<table><thead><tr><th class="l">Mes</th><th>Días</th><th>P10</th><th>Base (P50)</th><th>P90</th><th>Real año anterior</th><th>Variación</th></tr></thead><tbody>${
+    MESES.map(x=>{const k=D.hist_mensual.mes.indexOf((+x.mes.slice(0,4)-1)+x.mes.slice(4)),r=k>=0?D.hist_mensual.y[k]:null;return `<tr><td class="l">${lblMes(x.mes)}</td><td>${D.fc_mensual.find(f=>f.mes===x.mes).dias}</td><td>${nf(x.mu-z90*x.sd)}</td><td><b>${nf(x.mu)}</b></td><td>${nf(x.mu+z90*x.sd)}</td><td>${nf(r)}</td><td>${r?(x.mu>=r?"+":"−")+nf(Math.abs(x.mu/r-1)*100,1)+" %":"—"}</td></tr>`;}).join("")}</tbody></table>`;
+  const ff=D.feriados.filter(f=>f.ds>D.ultimo_real&&f.ds<=fc.ds[fc.ds.length-1]);
+  document.getElementById("t-feriados").innerHTML=ff.length?`<table><thead><tr><th class="l">Fecha</th><th class="l">Feriado</th><th>Forecast del día</th></tr></thead><tbody>${ff.map(f=>{const k=fc.ds.indexOf(f.ds);return `<tr><td class="l">${f.ds.split("-").reverse().join("-")}</td><td class="l">${f.nombre}</td><td>${k>=0?nf(fc.yhat[k]):"—"}</td></tr>`;}).join("")}</tbody></table>`:"Sin feriados en el horizonte";
+}
+
+/* =================== VALIDACIÓN =================== */
+const SER={yhat:["Prophet aditivo (elegido)","var(--azul)"],yhat_mult:["Prophet multiplicativo (descartado)","var(--ama)"],naive_corte:["Naïve al corte","var(--cur)"]};
+let serBt="yhat";
+function validacion(){
+  const sb=document.getElementById("sel-bt"); if(!sb.children.length) Object.entries(SER).forEach(([k,[t]])=>{const b=document.createElement("button");b.dataset.k=k;b.textContent=t.replace(" (elegido)","").replace(" (descartado)","");b.onclick=()=>{serBt=k;validacion();};sb.appendChild(b);});
+  [...sb.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===serBt));
+  const cv=D.cv, n=cv.mes.length, vals=[...cv.y,...cv[serBt]], lo=Math.min(...vals)*.96, hi=Math.max(...vals)*1.03;
+  const [s,W]=svgIn("g-bt",270), m={l:50,r:12,t:10,b:28}, X=i=>m.l+(W-m.l-m.r)*i/(n-1), Y=v=>270-m.b-(270-m.t-m.b)*(v-lo)/(hi-lo);
+  ejeY(s,m,W,Y,lo,hi); cv.mes.forEach((x,i)=>{if(x.endsWith("-01"))txt(s,X(i),270-10,x.slice(0,4),"eje","middle");});
+  el("path",{d:linea(cv.y.map((v,i)=>[X(i),Y(v)])),fill:"none",stroke:"#191919","stroke-width":2.2},s);
+  el("path",{d:linea(cv[serBt].map((v,i)=>[X(i),Y(v)])),fill:"none",stroke:SER[serBt][1],"stroke-width":2.2,"stroke-dasharray":serBt==="yhat"?"none":"6 3"},s);
+  txt(s,m.l+6,m.t+10,`negro = real · color = ${SER[serBt][0]}`,"eje","start");
+  capaX(s,W,m,270,n,X,i=>`<b>${lblMes(cv.mes[i])}</b>Real: ${nf(cv.y[i])}<br>${SER[serBt][0]}: ${nf(cv[serBt][i])} (${cv[serBt][i]>=cv.y[i]?"+":"−"}${nf(Math.abs(cv[serBt][i]/cv.y[i]-1)*100,1)} %)`);
+  const met=D.metricas, mx=Math.max(...met.map(x=>x["MAPE %"]));
+  const [s2,W2]=svgIn("g-mape",met.length*32+4);
+  met.forEach((x,i)=>{const y=i*32+4,w=(W2-200)*x["MAPE %"]/mx,lab=x.modelo.replace(" (elegido)","").replace(" (hipótesis inicial)","").replace(" (mismo horizonte)","");
+    txt(s2,140,y+15,lab.length>22?lab.slice(0,21)+"…":lab,"lbl","end");const r=el("rect",{x:146,y:y+5,width:Math.max(w,2),height:16,rx:3,fill:i===0?"var(--azul)":i===1?"var(--ama)":"var(--cur)"},s2);
+    txt(s2,150+w,y+17,nf(x["MAPE %"],1)+" %","lblb");hover(r,`<b>${x.modelo}</b>MAPE ${nf(x["MAPE %"],2)} % · RMSE ${nf(x.RMSE,0)} · sesgo ${nf(x["Sesgo %"],2)} %`);});
+  const err=cv.y.map((v,i)=>(v-cv.yhat[i])/v*100), mxe=Math.max(...err.map(Math.abs));
+  const [s3,W3]=svgIn("g-err",200), m3={l:40,r:10,t:10,b:26}, X3=i=>m3.l+(W3-m3.l-m3.r)*(i+.5)/n, Y3=v=>(200-m3.b+m3.t)/2-((200-m3.t-m3.b)/2)*v/mxe, bw=(W3-m3.l-m3.r)/n*.7;
+  [-mxe,0,mxe].forEach(v=>{el("line",{x1:m3.l,x2:W3-m3.r,y1:Y3(v),y2:Y3(v),class:"rej"},s3);txt(s3,m3.l-5,Y3(v)+3,nf(v,1)+"%","eje","end");});
+  err.forEach((e,i)=>{const r=el("rect",{x:X3(i)-bw/2,y:Math.min(Y3(e),Y3(0)),width:bw,height:Math.abs(Y3(e)-Y3(0)),fill:e>0?"var(--ok)":"var(--ko)",rx:1},s3);hover(r,`<b>${lblMes(cv.mes[i])}</b>Error ${nf(e,2)} %`);if(cv.mes[i].endsWith("-01"))txt(s3,X3(i),200-8,cv.mes[i].slice(0,4),"eje","middle");});
+  document.getElementById("cob").textContent=`${D.meses_eval} meses completos · el ${nf(D.cobertura*100,0)} % de los meses reales cayó dentro del rango P10–P90 (teórico: 80 %), así que la incertidumbre está bien calibrada`;
+  document.getElementById("t-met").innerHTML=`<table><thead><tr><th class="l">Modelo</th><th>RMSE</th><th>MAPE</th><th>Sesgo</th></tr></thead><tbody>${met.map((x,i)=>`<tr${i===0?' class="marca"':""}><td class="l">${x.modelo.replace(" (hipótesis inicial)"," (descartado)")}</td><td>${nf(x.RMSE,0)}</td><td>${nf(x["MAPE %"],2)} %</td><td>${nf(x["Sesgo %"],2)} %</td></tr>`).join("")}</tbody></table>`;
+}
+
+/* =================== PATRONES =================== */
+function patrones(){
+  const d=D.diario, dow=Array.from({length:7},()=>[]), mes=Array.from({length:12},()=>[]), cel=Array.from({length:7},()=>Array.from({length:12},()=>[]));
+  d.ds.forEach((x,i)=>{const v=d.y[i];if(v==null)return;const w=(new Date(x+"T12:00:00Z").getUTCDay()+6)%7,mm=+x.slice(5,7)-1;dow[w].push(v);mes[mm].push(v);cel[w][mm].push(v);});
+  const dm=dow.map(prom), mxd=Math.max(...dm), mnd=Math.min(...dm);
+  const [s,W]=svgIn("g-dow",220), m={t:18,b:26}, bw=W/7*.6;
+  dm.forEach((v,i)=>{const cx=(i+.5)*W/7,h=(220-m.t-m.b)*v/mxd,r=el("rect",{x:cx-bw/2,y:220-m.b-h,width:bw,height:h,rx:4,fill:v===mxd?"var(--azul)":"var(--navy2)"},s);
+    txt(s,cx,220-m.b-h-5,nf(v),"lblb","middle");txt(s,cx,220-8,DOW[i],"eje","middle");hover(r,`<b>${DOW[i]}</b>${nf(v,1)} unidades por día en promedio · ${nf((v/prom(dm)-1)*100,1)} % vs. el promedio`);});
+  // venta mensual por año
+  const anios=[...new Set(D.hist_mensual.mes.map(x=>x.slice(0,4)))], cols=["#B7C0CB","#8C9AAB","#5E7088","var(--navy2)","var(--azul)"];
+  document.getElementById("ley-anio").innerHTML=anios.map((a,k)=>`<span><i style="background:${cols[k%cols.length]}"></i>${a}</span>`).join("");
+  const vals=D.hist_mensual.y, lo=Math.min(...vals)*.95, hi=Math.max(...vals)*1.03;
+  const [s2,W2]=svgIn("g-anio",220), m2={l:50,r:10,t:8,b:26}, X=i=>m2.l+(W2-m2.l-m2.r)*i/11, Y=v=>220-m2.b-(220-m2.t-m2.b)*(v-lo)/(hi-lo);
+  ejeY(s2,m2,W2,Y,lo,hi,3); MES.forEach((t,i)=>txt(s2,X(i),220-8,t,"eje","middle"));
+  anios.forEach((a,k)=>{const pts=D.hist_mensual.mes.map((x,i)=>x.startsWith(a)?[X(+x.slice(5,7)-1),Y(vals[i])]:null).filter(Boolean);el("path",{d:linea(pts),fill:"none",stroke:cols[k%cols.length],"stroke-width":a===anios[anios.length-1]?2.6:1.8},s2);});
+  capaX(s2,W2,m2,220,12,X,i=>`<b>${MES[i]}</b>`+anios.map(a=>{const k=D.hist_mensual.mes.indexOf(`${a}-${String(i+1).padStart(2,"0")}`);return `${a}: ${k>=0?nf(vals[k]):"—"}`;}).join("<br>"));
+  // heatmap
+  const cm=cel.map(r=>r.map(prom)), flat=cm.flat(), mn=Math.min(...flat), mx=Math.max(...flat);
+  let h=`<div class="h"></div>`+MES.map(t=>`<div class="h">${t}</div>`).join("");
+  cm.forEach((r,w)=>{h+=`<div class="h">${DOW[w]}</div>`+r.map((v,mm)=>{const t=(v-mn)/(mx-mn),bg=`rgba(37,125,224,${.08+.85*t})`;return `<div style="background:${bg};color:${t>.55?"#fff":"#191919"}" title="${DOW[w]} · ${MES[mm]}: ${nf(v,1)} u/día">${nf(v)}</div>`;}).join("");});
+  document.getElementById("heat").innerHTML=h;
+}
+
+/* ---------- orquestación ---------- */
+let actual="meta";
+function pintar(){if(actual==="meta")metaUI();if(actual==="diario")diario();if(actual==="valid")validacion();if(actual==="patrones")patrones();}
+function abrir(t){actual=t;document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));["meta","diario","valid","patrones"].forEach(x=>document.getElementById("tab-"+x).hidden=x!==t);pintar();}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>abrir(b.dataset.tab));
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(pintar,150);});
+document.getElementById("nota").innerHTML=D.nota;
+abrir("meta");
+</script>
+</body>
+</html>
